@@ -1,5 +1,5 @@
 import { api } from './api';
-import type { ApiResponse, User } from '@/types';
+import type { ApiResponse, Gender, User, UserRole } from '@/types';
 
 export interface LoginPayload {
   email: string;
@@ -12,6 +12,10 @@ export interface RegisterPayload {
   email: string;
   phone: string;
   password: string;
+  dateOfBirth: string;
+  gender: Gender;
+  bloodGroup?: string;
+  address?: string;
 }
 
 export interface AuthResponseData {
@@ -19,15 +23,52 @@ export interface AuthResponseData {
   accessToken: string;
 }
 
+interface RawUser extends Partial<User> {
+  roleName?: UserRole;
+}
+
+function normalizeUser(raw: RawUser): User {
+  return {
+    id: raw.id || '',
+    email: raw.email || '',
+    firstName: raw.firstName || '',
+    lastName: raw.lastName || '',
+    phone: raw.phone,
+    role: (raw.role || raw.roleName || 'PATIENT') as UserRole,
+    status: raw.status || 'ACTIVE',
+    branchId: raw.branchId ?? null,
+    branch: raw.branch ?? null,
+    createdAt: raw.createdAt || '',
+  };
+}
+
 export const authService = {
   async login(payload: LoginPayload): Promise<ApiResponse<AuthResponseData>> {
-    const { data } = await api.post<ApiResponse<AuthResponseData>>('/auth/login', payload);
-    return data;
+    const { data } = await api.post<ApiResponse<{ user: RawUser; accessToken: string }>>(
+      '/auth/login',
+      payload
+    );
+    return {
+      ...data,
+      data: {
+        user: normalizeUser(data.data.user),
+        accessToken: data.data.accessToken,
+      },
+    };
   },
 
-  async register(payload: RegisterPayload): Promise<ApiResponse<AuthResponseData>> {
-    const { data } = await api.post<ApiResponse<AuthResponseData>>('/auth/register', payload);
-    return data;
+  async register(payload: RegisterPayload): Promise<ApiResponse<{ user: User; patient: unknown }>> {
+    const { data } = await api.post<ApiResponse<{ user: RawUser; patient: unknown }>>(
+      '/auth/register',
+      payload
+    );
+    return {
+      ...data,
+      data: {
+        user: normalizeUser(data.data.user),
+        patient: data.data.patient,
+      },
+    };
   },
 
   async logout(): Promise<void> {
@@ -35,19 +76,25 @@ export const authService = {
   },
 
   async getMe(): Promise<ApiResponse<User>> {
-    const { data } = await api.get<ApiResponse<User>>('/auth/me');
+    const { data } = await api.get<ApiResponse<RawUser>>('/auth/me');
+    return {
+      ...data,
+      data: normalizeUser(data.data),
+    };
+  },
+
+  async forgotPassword(email: string): Promise<ApiResponse<{ message: string; resetToken?: string }>> {
+    const { data } = await api.post<ApiResponse<{ message: string; resetToken?: string }>>(
+      '/auth/forgot-password',
+      { email }
+    );
     return data;
   },
 
-  async forgotPassword(email: string): Promise<ApiResponse<null>> {
-    const { data } = await api.post<ApiResponse<null>>('/auth/forgot-password', { email });
-    return data;
-  },
-
-  async resetPassword(token: string, password: string): Promise<ApiResponse<null>> {
+  async resetPassword(token: string, newPassword: string): Promise<ApiResponse<null>> {
     const { data } = await api.post<ApiResponse<null>>('/auth/reset-password', {
       token,
-      password,
+      newPassword,
     });
     return data;
   },
@@ -57,4 +104,3 @@ export const authService = {
     return data;
   },
 };
-

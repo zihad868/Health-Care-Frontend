@@ -51,6 +51,7 @@ describe('Authentication Forms', () => {
     await user.type(screen.getByLabelText(/last name/i), 'Doe');
     await user.type(screen.getByLabelText(/email address/i), 'john@example.com');
     await user.type(screen.getByLabelText(/phone number/i), '1234567890');
+    await user.type(screen.getByLabelText(/date of birth/i), '1995-05-10');
     await user.type(screen.getByLabelText(/^password/i), 'password123');
     await user.type(screen.getByLabelText(/confirm password/i), 'different123');
     await user.click(screen.getByRole('button', { name: /create account/i }));

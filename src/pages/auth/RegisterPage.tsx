@@ -4,11 +4,10 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import toast from 'react-hot-toast';
 import { Input } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Select';
 import { Button } from '@/components/ui/Button';
 import { authService } from '@/services/auth.service';
 import { getApiErrorMessage } from '@/services/api';
-import { useAuthStore } from '@/store/auth.store';
-import { ROLE_DEFAULT_ROUTES } from '@/constants/navigation';
 
 const registerSchema = z
   .object({
@@ -16,6 +15,8 @@ const registerSchema = z
     lastName: z.string().min(2, 'Last name is required'),
     email: z.string().email('Please enter a valid email address'),
     phone: z.string().min(7, 'Please enter a valid phone number'),
+    dateOfBirth: z.string().min(1, 'Date of birth is required'),
+    gender: z.enum(['MALE', 'FEMALE', 'OTHER']),
     password: z.string().min(8, 'Password must be at least 8 characters'),
     confirmPassword: z.string(),
   })
@@ -28,7 +29,6 @@ type RegisterFormValues = z.infer<typeof registerSchema>;
 
 export function RegisterPage() {
   const navigate = useNavigate();
-  const setAuth = useAuthStore((s) => s.setAuth);
 
   const {
     register,
@@ -36,21 +36,22 @@ export function RegisterPage() {
     formState: { errors, isSubmitting },
   } = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
+    defaultValues: { gender: 'MALE' },
   });
 
   const onSubmit = async (values: RegisterFormValues) => {
     try {
-      const res = await authService.register({
+      await authService.register({
         firstName: values.firstName,
         lastName: values.lastName,
         email: values.email,
         phone: values.phone,
+        dateOfBirth: values.dateOfBirth,
+        gender: values.gender,
         password: values.password,
       });
-      const { user, accessToken } = res.data;
-      setAuth(user, accessToken);
-      toast.success('Account created successfully!');
-      navigate(ROLE_DEFAULT_ROUTES[user.role] || '/patient/dashboard');
+      toast.success('Account created successfully! Please sign in.');
+      navigate('/login');
     } catch (error) {
       toast.error(getApiErrorMessage(error, 'Registration failed'));
     }
@@ -92,10 +93,29 @@ export function RegisterPage() {
         <Input
           label="Phone Number"
           type="tel"
-          placeholder="+1 555 010 9999"
+          placeholder="+8801700000000"
           error={errors.phone?.message}
           {...register('phone')}
         />
+
+        <div className="grid grid-cols-2 gap-3">
+          <Input
+            label="Date of Birth"
+            type="date"
+            error={errors.dateOfBirth?.message}
+            {...register('dateOfBirth')}
+          />
+          <Select
+            label="Gender"
+            options={[
+              { label: 'Male', value: 'MALE' },
+              { label: 'Female', value: 'FEMALE' },
+              { label: 'Other', value: 'OTHER' },
+            ]}
+            error={errors.gender?.message}
+            {...register('gender')}
+          />
+        </div>
 
         <Input
           label="Password"
@@ -127,4 +147,3 @@ export function RegisterPage() {
     </div>
   );
 }
-
