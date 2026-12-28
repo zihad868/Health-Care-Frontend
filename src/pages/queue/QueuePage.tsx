@@ -20,10 +20,19 @@ export function QueuePage() {
 
   const isPatient = user?.role === 'PATIENT';
 
-  const { data: queueRes, isLoading, isError, refetch } = useQuery({
-    queryKey: ['queue', isPatient ? 'my-status' : 'list'],
-    queryFn: () => (isPatient ? queueService.getMyQueueStatus() : queueService.getQueue()),
+  const myQueueQuery = useQuery({
+    queryKey: ['queue', 'my-status'],
+    queryFn: () => queueService.getMyQueueStatus(),
+    enabled: isPatient,
   });
+
+  const staffQueueQuery = useQuery({
+    queryKey: ['queue', 'list'],
+    queryFn: () => queueService.getQueue(),
+    enabled: !isPatient,
+  });
+
+  const { isLoading, isError, refetch } = isPatient ? myQueueQuery : staffQueueQuery;
 
   useEffect(() => {
     const socket = socketRef.current;
@@ -53,7 +62,7 @@ export function QueuePage() {
   });
 
   if (isPatient) {
-    const myQueue = (queueRes?.data as QueueItem | null) || null;
+    const myQueue = myQueueQuery.data?.data ?? null;
     return (
       <div className="mx-auto max-w-xl space-y-6">
         <PageHeader
@@ -87,7 +96,7 @@ export function QueuePage() {
     );
   }
 
-  const queueItems = (queueRes?.data as QueueItem[]) || [];
+  const queueItems = staffQueueQuery.data?.data ?? [];
   const waitingCount = queueItems.filter((q) => q.status === 'WAITING').length;
   const serving = queueItems.find((q) => q.status === 'IN_CONSULTATION' || q.status === 'CALLED');
 
